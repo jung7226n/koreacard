@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>한글 단어 게임 (유치원 5세)</title>
+  <style>
+    :root{
+      --bg:#f7fafc;/*light*/
+      --card:#ffffff;
+      --ink:#0f172a;/*slate-900*/
+      --accent:#22c55e;/*green*/
+      --accent-2:#3b82f6;/*blue*/
+      --danger:#ef4444;/*red*/
+      --muted:#64748b;/*slate-500*/
+      --shadow: 0 10px 25px rgba(2,6,23,.12);
+      --radius: 18px;
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; font-family: ui-rounded, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, "Helvetica Neue", Arial, "맑은 고딕", "Malgun Gothic", sans-serif;
+      color:var(--ink); background:linear-gradient(180deg,#eef2ff, #f8fafc);
+      display:flex; align-items:center; justify-content:center; padding:20px;
+    }
+    .app{
+      width:min(1000px, 96vw); background:var(--card); border-radius:24px; box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    header{
+      display:flex; gap:12px; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid #e5e7eb; background:#fff;
+    }
+    header .left, header .right{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+    h1{font-size:18px; margin:0; font-weight:800; letter-spacing:.2px}
+    select, button, .toggle{
+      font-size:16px; border-radius:12px; border:1px solid #e5e7eb; background:#fff; padding:10px 12px; cursor:pointer; transition:.2s transform, .2s box-shadow;
+    }
+    select:hover, button:hover{box-shadow:0 6px 16px rgba(15,23,42,.10)}
+    button.primary{background:var(--accent-2); color:white; border-color:transparent}
+    button.ghost{background:#fff}
+    button.danger{background:var(--danger); color:#fff; border-color:transparent}
+    button[disabled]{opacity:.5; cursor:not-allowed; box-shadow:none}
+
+    /* Progress */
+    .progress-wrap{padding:14px 20px; display:flex; align-items:center; gap:12px; background:#fafafa; border-bottom:1px solid #e5e7eb}
+    .progress{flex:1; height:12px; background:#e5e7eb; border-radius:999px; overflow:hidden; position:relative}
+    .progress > span{position:absolute; inset:0 0 0 0; width:0%; background:linear-gradient(90deg, var(--accent-2), #60a5fa); transition:width .4s ease;}
+    .progress-text{min-width:120px; text-align:right; font-weight:700; color:var(--muted)}
+
+    /* Stage */
+    .stage{display:grid; grid-template-columns: 1.2fr 1fr; gap:20px; padding:24px; align-items:stretch}
+    @media (max-width: 860px){ .stage{grid-template-columns:1fr;}}
+
+    .question{
+      background:linear-gradient(180deg, #fff, #f7fafc); border:1px solid #eef2f7; border-radius:var(--radius); padding:16px; display:flex; flex-direction:column; gap:16px; justify-content:center; align-items:center; text-align:center;
+    }
+    .prompt{font-size:18px; color:#334155; font-weight:700}
+    .picture{
+      width:min(340px, 80%); aspect-ratio:1/1; border-radius:24px; background:#fff; border:1px dashed #cbd5e1; display:grid; place-items:center; box-shadow:inset 0 2px 10px rgba(2,6,23,.04);
+      font-size:120px; user-select:none;
+    }
+    .picture .label{margin-top:8px; font-size:16px}
+
+    .choices{display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:16px}
+
+    /* Flip card */
+    .card{ perspective: 1000px;}
+    .card-inner{ position:relative; width:100%; height:120px; transform-style:preserve-3d; transition: transform .6s;}
+    .card.flipped .card-inner{ transform: rotateY(180deg); }
+    .face{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; border-radius:18px; padding:10px; backface-visibility:hidden; font-size:28px; font-weight:900; letter-spacing:.5px;}
+    .face.front{ background:#ffffff; border:2px solid #e5e7eb;}
+    .face.back{ transform:rotateY(180deg); color:#0b3; background:#eafff1; border:2px solid #bbf7d0; font-size:24px}
+
+    .card.wrong .face.back{ background:#ffecec; border-color:#fecaca; color:#c00}
+    .card.correct .face.front{ border-color:#86efac; box-shadow:0 0 0 4px rgba(34,197,94,.15) inset}
+
+    /* Shake for wrong */
+    @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+    .shake{animation:shake .4s ease}
+
+    .controls{display:flex; gap:10px; align-items:center; justify-content:center; padding:6px 0}
+    .tags{display:flex; gap:6px; flex-wrap:wrap; justify-content:center}
+    .tag{font-size:12px; background:#eef2ff; color:#3730a3; padding:6px 10px; border-radius:999px; border:1px solid #e0e7ff}
+
+    .footer{
+      padding:16px 20px; border-top:1px solid #e5e7eb; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap
+    }
+    .left-note{font-size:14px; color:#64748b}
+
+    /* Tiny helper toggles */
+    .toggle{display:inline-flex; align-items:center; gap:8px; padding:8px 10px}
+    .toggle input{inline-size:1.4rem; block-size:1.4rem}
+
+    /* Celebration stars */
+    .star{position:fixed; pointer-events:none; font-size:22px; animation: rise .9s ease-out forwards}
+    @keyframes rise{0%{transform:translateY(0) scale(.9); opacity:1}100%{transform:translateY(-90px) scale(1.2); opacity:0}}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="한글 단어 게임">
+    <header>
+      <div class="left">
+        <h1>한글 단어 게임</h1>
+        <select id="themeSelect" aria-label="주제 선택">
+          <option value="바다">바다</option>
+          <option value="동물">동물</option>
+          <option value="과일">과일</option>
+          <option value="가족">가족</option>
+          <option value="색깔">색깔</option>
+          <option value="탈것">탈것</option>
+        </select>
+        <button id="resetBtn" class="ghost" title="처음부터 다시">🔄 처음부터</button>
+      </div>
+      <div class="right">
+        <label class="toggle"><input id="muteToggle" type="checkbox"/> 🔇 음소거</label>
+        <label class="toggle"><input id="autoReadToggle" type="checkbox" checked/> 🔊 자동 읽기</label>
+        <label class="toggle"><input id="bigToggle" type="checkbox"/> 🔎 큰 글씨</label>
+      </div>
+    </header>
+
+    <div class="progress-wrap" aria-live="polite">
+      <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+      <div class="progress-text"><span id="count">0</span>/<span id="total">0</span></div>
+    </div>
+
+    <main class="stage" id="stage">
+      <section class="question" aria-label="문제">
+        <div class="prompt">그림을 보고 알맞은 낱말을 골라요</div>
+        <div class="picture" id="picture" aria-label="그림" role="img">🐚</div>
+        <div class="tags" id="tags"></div>
+      </section>
+
+      <section class="answers" aria-label="선택지">
+        <div class="choices" id="choices"></div>
+        <div class="controls">
+          <button id="repeatBtn" title="다시 듣기">▶️ 다시 듣기</button>
+          <button id="nextBtn" class="primary" disabled>다음 ➜</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="footer">
+      <div class="left-note">Tip: 숫자키 <b>1</b>/<b>2</b>로 빠르게 선택, 정답 후 <b>Enter</b>로 다음 문제!</div>
+      <div>
+        <span class="tag">카드 뒤집기</span>
+        <span class="tag">정답/오답 체크</span>
+        <span class="tag">진도 표시</span>
+        <span class="tag">초기화</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 데이터: 5세 수준 한글 낱말 (이모지/간단 그림 포함) ======
+    // 이미지가 필요한 경우 emoji를 교체하여 학교 사진 파일 경로로 바꿔 쓰세요.
+    const THEMES = {
+      "바다": [
+        { word: "조개", img:"🐚", tags:["바다", "껍데기"] },
+        { word: "새우", img:"🦐", tags:["바다", "음식"] },
+        { word: "게", img:"🦀", tags:["집게"] },
+        { word: "물고기", img:"🐟", tags:["바다", "생물"] },
+        { word: "고래", img:"🐳", tags:["큰 동물"] }
+      ],
+      "동물": [
+        { word: "강아지", img:"🐶", tags:["반려동물"] },
+        { word: "고양이", img:"🐱", tags:["반려동물"] },
+        { word: "토끼", img:"🐰", tags:["귀"] },
+        { word: "곰", img:"🐻", tags:["동물"] },
+        { word: "사자", img:"🦁", tags:["동물"] }
+      ],
+      "과일": [
+        { word: "사과", img:"🍎", tags:["빨강"] },
+        { word: "바나나", img:"🍌", tags:["노랑"] },
+        { word: "포도", img:"🍇", tags:["보라"] },
+        { word: "귤", img:"🍊", tags:["주황"] },
+        { word: "수박", img:"🍉", tags:["여름"] }
+      ],
+      "가족": [
+        { word: "엄마", img:"👩", tags:["가족"] },
+        { word: "아빠", img:"👨", tags:["가족"] },
+        { word: "형", img:"👱‍♂️", tags:["가족"] },
+        { word: "언니", img:"👩‍🦰", tags:["가족"] },
+        { word: "아기", img:"🍼", tags:["가족"] }
+      ],
+      "색깔": [
+        { word: "빨강", img:"🔴", tags:["색"] },
+        { word: "파랑", img:"🔵", tags:["색"] },
+        { word: "노랑", img:"🟡", tags:["색"] },
+        { word: "초록", img:"🟢", tags:["색"] },
+        { word: "검정", img:"⚫", tags:["색"] }
+      ],
+      "탈것": [
+        { word: "자동차", img:"🚗", tags:["도로"] },
+        { word: "버스", img:"🚌", tags:["도로"] },
+        { word: "기차", img:"🚆", tags:["철도"] },
+        { word: "배", img:"⛵", tags:["바다"] },
+        { word: "비행기", img:"✈️", tags:["하늘"] }
+      ]
+    };
+
+    // ====== 유틸 ======
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+    const rand = (n) => Math.floor(Math.random()*n);
+
+    function shuffle(arr){
+      const a = [...arr];
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+
+    // ====== 음성 (Web Speech API) ======
+    let koVoice = null;
+    function pickKoreanVoice(){
+      const voices = window.speechSynthesis?.getVoices?.()||[];
+      koVoice = voices.find(v => /ko|Korean/i.test(v.lang));
+    }
+    if ('speechSynthesis' in window){
+      window.speechSynthesis.onvoiceschanged = pickKoreanVoice;
+      pickKoreanVoice();
+    }
+    function speak(text){
+      if ($('#muteToggle').checked) return;
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      if (koVoice) u.voice = koVoice;
+      u.rate = 0.95; u.pitch = 1; u.volume = 1;
+      window.speechSynthesis.cancel(); // stop previous
+      window.speechSynthesis.speak(u);
+    }
+
+    // ====== 상태 ======
+    let currentTheme = '바다';
+    let rounds = []; // {target, options:[word,word]}
+    let iRound = 0;
+    let answered = false;
+
+    function buildRounds(){
+      const items = THEMES[currentTheme];
+      const pool = shuffle(items);
+      const list = [];
+      for(const t of pool){
+        // pick one distractor different from target
+        let distract;
+        const others = items.filter(x => x.word !== t.word);
+        distract = others[rand(others.length)];
+        list.push({ target: t, options: shuffle([t.word, distract.word]) });
+      }
+      rounds = list; iRound = 0; answered=false;
+      $('#total').textContent = rounds.length;
+      updateProgress();
+    }
+
+    function updateProgress(){
+      $('#count').textContent = iRound;
+      const pct = Math.round( (iRound/Math.max(1, rounds.length)) * 100 );
+      $('#bar').style.width = pct + '%';
+    }
+
+    function renderRound(){
+      answered=false;
+      const r = rounds[iRound];
+      if (!r){
+        // 완료 화면
+        $('#picture').textContent = '🎉';
+        $('#tags').innerHTML = '';
+        $('.prompt').textContent = '모든 문제를 다 풀었어요! 잘했어요!';
+        $('#choices').innerHTML = '';
+        $('#nextBtn').disabled = true;
+        celebrate();
+        return;
+      }
+      // 그림 업데이트
+      $('#picture').textContent = r.target.img;
+      $('#picture').setAttribute('aria-label', r.target.word+' 그림');
+      $('.prompt').textContent = '그림과 같은 낱말을 골라요';
+      // 태그
+      $('#tags').innerHTML = r.target.tags?.map(t=>`<span class="tag">#${t}</span>`).join('')||'';
+
+      // 선택지 카드 2개
+      const html = r.options.map((w,idx)=>{
+        return `<div class="card" data-word="${w}" data-idx="${idx}">
+          <div class="card-inner">
+            <div class="face front" aria-label="${w} 카드 앞면">${w}</div>
+            <div class="face back" aria-label="결과">정답!</div>
+          </div>
+        </div>`
+      }).join('');
+      $('#choices').innerHTML = html;
+      $('#nextBtn').disabled = true;
+
+      if ($('#autoReadToggle').checked){
+        setTimeout(()=> speak(r.target.word + '를 찾아보자!'), 100);
+      }
+
+      // 카드 이벤트
+      $$('#choices .card').forEach((card, idx)=>{
+        card.addEventListener('click', ()=> choose(card));
+      });
+
+      // 키보드 단축키
+      window.onkeydown = (e)=>{
+        if(e.key==='1') choose($$('#choices .card')[0]);
+        if(e.key==='2') choose($$('#choices .card')[1]);
+        if(e.key==='Enter' && answered) goNext();
+      }
+
+      // 다시 듣기
+      $('#repeatBtn').onclick = ()=> speak(rounds[iRound].target.word);
+    }
+
+    function choose(card){
+      if (answered && !card.classList.contains('correct')) return; // 정답 이후엔 고정
+      const pick = card.dataset.word;
+      const target = rounds[iRound].target.word;
+      // 뒤집기
+      card.classList.add('flipped');
+      const back = card.querySelector('.face.back');
+      if (pick===target){
+        card.classList.add('correct'); back.textContent = '정답! ✅';
+        speak('정답! ' + target);
+        $('#nextBtn').disabled = false;
+        answered = true;
+        // 다른 카드 비활성화 + 살짝 투명
+        $$('#choices .card').forEach(c=>{ if(c!==card){ c.style.opacity=.5; c.style.pointerEvents='none'; }});
+        popStars();
+      }else{
+        card.classList.add('wrong'); back.textContent = '다시! ❌';
+        card.classList.add('shake');
+        setTimeout(()=> card.classList.remove('shake'), 450);
+        speak('아쉬워요. 다시 해볼까요?');
+        // 잠깐 뒤집혔다가 원래대로
+        setTimeout(()=>{ card.classList.remove('flipped','wrong'); }, 800);
+      }
+    }
+
+    function goNext(){
+      if ($('#nextBtn').disabled) return;
+      iRound = Math.min(iRound + 1, rounds.length);
+      updateProgress();
+      renderRound();
+    }
+
+    function resetAll(){
+      buildRounds();
+      renderRound();
+    }
+
+    function celebrate(){
+      speak('모두 풀었어요! 최고!');
+      for(let i=0;i<14;i++) setTimeout(popStars, i*80);
+    }
+
+    function popStars(){
+      const s = document.createElement('div');
+      s.className='star'; s.textContent = ['⭐','🌟','✨'][rand(3)];
+      s.style.left = (20 + Math.random()*60) + 'vw';
+      s.style.bottom = (10 + Math.random()*10) + 'vh';
+      document.body.appendChild(s);
+      setTimeout(()=> s.remove(), 1000);
+    }
+
+    // ====== 초기화 ======
+    function init(){
+      $('#themeSelect').onchange = (e)=>{ currentTheme = e.target.value; resetAll(); }
+      $('#resetBtn').onclick = resetAll;
+      $('#nextBtn').onclick = goNext;
+      $('#bigToggle').onchange = (e)=>{
+        document.body.style.fontSize = e.target.checked ? '20px' : '';
+        $$('#choices .face.front').forEach(f=> f.style.fontSize = e.target.checked ? '34px' : '28px');
+      }
+      buildRounds();
+      renderRound();
+    }
+
+    // 음성 권한 이슈 회피: 첫 사용자 상호작용 후에만 말하도록 옵션 있음
+    window.addEventListener('load', init);
+  </script>
+</body>
+</html>
